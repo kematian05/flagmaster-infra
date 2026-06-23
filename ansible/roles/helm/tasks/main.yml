@@ -1,0 +1,35 @@
+- name: Install curl (if not already installed)
+  package:
+    name: curl
+    state: present
+
+- name: Download Helm installation script
+  get_url:
+    url: "{{ helm_installation_script }}"
+    dest: /tmp/get_helm.sh
+    mode: '0755'
+
+- name: Run Helm installation script
+  command: /tmp/get_helm.sh
+  args:
+    creates: /usr/local/bin/helm
+  register: helm_install_result
+  changed_when: false
+
+- name: Add /usr/local/bin to PATH
+  lineinfile:
+    path: ~/.bashrc
+    line: 'export PATH=$PATH:/usr/local/bin'
+  when: helm_install_result.rc == 0
+
+- name: Ensure Helm repositories are added
+  kubernetes.core.helm_repository:
+    name: "{{ item.value.name }}"
+    repo_url: "{{ item.value.url }}"
+    state: present
+  loop: "{{ helm_repos | dict2items }}"
+
+- name: Update Helm repositories
+  command: helm repo update
+  changed_when: false
+  when: helm_repos | length > 0

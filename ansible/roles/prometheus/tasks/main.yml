@@ -1,0 +1,13 @@
+- name: Load encrypted secrets
+  include_vars: secrets.yml
+  no_log: true
+
+- name: Deploy Prometheus chart
+  kubernetes.core.helm:
+    name: "{{ prometheus_release_name }}"
+    chart_ref: "{{ prometheus_chart_name }}"
+    release_namespace: "{{ prometheus_namespace }}"
+    create_namespace: true
+    state: present
+    wait: true
+    values: "{{ prometheus_values }}"

@@ -1,0 +1,71 @@
+- name: Load encrypted secrets
+  include_vars: secrets.yml
+  no_log: true
+
+- name: Create DigitalOcean Secret
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: digitalocean
+        namespace: kube-system
+      stringData:
+        access-token: "{{ do_access_token }}"
+
+- name: Install DigitalOcean Cloud Controller Manager
+  kubernetes.core.k8s:
+    state: present
+    src: "{{ do_ccm_manifest }}"
+
+- name: Install NGINX Ingress (LoadBalancer)
+  kubernetes.core.helm:
+    name: "{{ nginx_ingress_release_name }}"
+    chart_ref: "{{ nginx_ingress_chart_name }}"
+    release_namespace: "{{ nginx_ingress_namespace }}"
+    create_namespace: true
+    state: present
+    wait: true
+    values: "{{ nginx_ingress_values }}"
+
+- name: Install Cert-Manager
+  kubernetes.core.helm:
+    name: "{{ cert_manager_release_name }}"
+    chart_ref: "{{ cert_manager_chart_name }}"
+    release_namespace: "{{ cert_manager_namespace }}"
+    create_namespace: true
+    state: present
+    wait: true
+    values: "{{ cert_manager_values }}"
+
+- name: Wait for Cert-Manager Webhook to be ready
+  kubernetes.core.k8s_info:
+    kind: Deployment
+    name: cert-manager-webhook
+    namespace: "{{ cert_manager_namespace }}"
+    wait: true
+    wait_condition:
+      type: Available
+      status: "True"
+    wait_timeout: 180
+
+- name: Create ACME ClusterIssuers (Prod & Staging)
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: cert-manager.io/v1
+      kind: ClusterIssuer
+      metadata:
+        name: "{{ item.name }}"
+      spec:
+        acme:
+          email: "{{ letsencrypt_email }}"
+          server: "{{ item.server }}"
+          privateKeySecretRef:
+            name: "{{ item.name }}"
+          solvers:
+            - http01:
+                ingress:
+                  class: nginx
+  loop: "{{ cert_issuers }}"

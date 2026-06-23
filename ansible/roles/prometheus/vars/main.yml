@@ -1,0 +1,80 @@
+prometheus_release_name: prometheus
+prometheus_chart_name: prometheus-community/prometheus
+prometheus_namespace: monitoring
+prometheus_port: 30900
+receiver_name: "slack-webhook"
+
+prometheus_values:
+  server:
+    service:
+      type: NodePort
+      nodePort: "{{ prometheus_port }}"
+  
+  serverFiles:
+    alerting_rules.yml:
+      groups:
+        - name: General
+          rules:
+            - alert: InstanceDown
+              expr: up == 0
+              for: 1m
+              labels:
+                severity: critical
+              annotations:
+                summary: !unsafe "Instance {{ $labels.instance }} down"
+                description: !unsafe "The instance {{ $labels.instance }} has been down for more than 1 minute."
+            - alert: KubeletDown
+              expr: up{job="kubernetes-nodes"} == 0
+              for: 5m
+              labels:
+                severity: critical
+              annotations:
+                summary: !unsafe "Kubelet on {{ $labels.instance }} down"
+                description: !unsafe "The Kubelet on node {{ $labels.instance }} has been down for more than 5 minutes."
+            - alert: HighCPUUsage
+              expr: 100 - (avg by(instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
+              for: 5m
+              labels:
+                severity: warning
+              annotations:
+                summary: !unsafe "High CPU usage on {{ $labels.instance }}"
+                description: !unsafe "The CPU usage on instance {{ $labels.instance }} has been above 90% for more than 5 minutes."
+            - alert: HighMemoryUsage
+              expr: (node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / node_memory_MemTotal_bytes * 100 > 90
+              for: 5m
+              labels:
+                severity: warning
+              annotations:
+                summary: !unsafe "High Memory usage on {{ $labels.instance }}"
+                description: !unsafe "The Memory usage on instance {{ $labels.instance }} has been above 90% for more than 5 minutes."
+            # - alert: AlwaysFiring
+            #   expr: vector(1)
+            #   for: 1m
+            #   labels:
+            #     severity: info
+            #   annotations:
+            #     summary: !unsafe "Test alert to verify email delivery"
+            #     description: !unsafe "This alert always fires to test Alertmanager email configuration."
+
+  alertmanager:
+    enabled: true
+    config:
+      global:
+        resolve_timeout: 5m
+        slack_api_url: '{{ slack_webhook_url }}'
+      route:
+        group_by: ['alertname', 'job']
+        group_wait: 30s
+        group_interval: 5m
+        repeat_interval: 3h
+        receiver: '{{ receiver_name }}'
+      receivers:
+      - name: '{{ receiver_name }}'
+        slack_configs:
+        - channel : '#alerts'
+          send_resolved: true
+          username: 'Prometheus Alertmanager'
+          icon_emoji: ':fire:'
+          title: !unsafe '[{{ .Status | toUpper }}] {{ .CommonAnnotations.summary }}'
+          text: !unsafe '{{ .CommonAnnotations.description }}'
+          color: !unsafe '{{ if eq .Status "firing" }}danger{{ else }}good{{ end }}'

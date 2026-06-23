@@ -1,0 +1,13 @@
+- name: Load encrypted secrets
+  include_vars: secrets.yml
+  no_log: true
+
+- name: Deploy Grafana chart
+  kubernetes.core.helm:
+    name: "{{ grafana_release_name }}"
+    chart_ref: "{{ grafana_chart_name }}"
+    release_namespace: "{{ grafana_namespace }}"
+    create_namespace: true
+    state: present
+    wait: true
+    values: "{{ grafana_values }}"

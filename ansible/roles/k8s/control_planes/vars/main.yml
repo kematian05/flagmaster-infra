@@ -1,0 +1,3 @@
+calico_version: "v3.31.3"
+kubelet_env_file: "/var/lib/kubelet/kubeadm-flags.env"
+kubelet_extra_flag: "--cloud-provider=external"

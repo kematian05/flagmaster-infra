@@ -1,0 +1,4 @@
+- hosts: kube_node
+  become: yes
+  roles:
+    - nodes

@@ -1,0 +1,5 @@
+- import_playbook: common.yml
+- import_playbook: control_planes.yml
+- import_playbook: nodes.yml
+- import_playbook: label.yml
+- import_playbook: taint.yml

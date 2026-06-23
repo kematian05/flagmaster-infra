@@ -1,0 +1,8 @@
+- name: Taint node "{{ node_name }}"
+  kubernetes.core.k8s_taint:
+    state: present
+    name: "{{ node_name }}"
+    taints:
+    - effect: "{{ taint_effect }}"
+      key: "{{ taint_key }}"
+      value: "{{ taint_value }}"

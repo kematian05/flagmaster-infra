@@ -1,0 +1,7 @@
+node_labels:
+  - key: "app"
+    value: "frontend"
+    node_name: "k8s-worker-1"
+  - key: "app"
+    value: "backend"
+    node_name: "k8s-worker-2"

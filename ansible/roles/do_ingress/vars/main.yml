@@ -1,0 +1,26 @@
+letsencrypt_email: "orucov.vuset@gmail.com"
+do_ccm_manifest: "https://raw.githubusercontent.com/digitalocean/digitalocean-cloud-controller-manager/refs/heads/master/releases/digitalocean-cloud-controller-manager/v0.1.64.yml"
+
+
+nginx_ingress_release_name: ingress-nginx
+nginx_ingress_chart_name: ingress-nginx/ingress-nginx
+nginx_ingress_namespace: ingress-nginx
+nginx_ingress_values:
+  controller:
+    service:
+      type: LoadBalancer
+      annotations:
+        service.beta.kubernetes.io/do-loadbalancer-name: "k8s-ingress-lb"
+        service.beta.kubernetes.io/do-loadbalancer-protocol: "tcp"
+        service.beta.kubernetes.io/do-loadbalancer-algorithm: "round_robin"
+
+cert_manager_release_name: cert-manager
+cert_manager_chart_name: jetstack/cert-manager
+cert_manager_namespace: cert-manager
+cert_manager_values:
+  installCRDs: true
+cert_issuers:
+  - name: letsencrypt-prod
+    server: https://acme-v02.api.letsencrypt.org/directory
+  - name: letsencrypt-staging
+    server: https://acme-staging-v02.api.letsencrypt.org/directory

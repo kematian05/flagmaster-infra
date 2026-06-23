@@ -1,0 +1,42 @@
+- name: Create {{ elk_namespace }} namspace
+  kubernetes.core.k8s:
+    name: "{{ elk_namespace }}"
+    api_version: v1
+    kind: Namespace
+    state: present
+
+- name: Deploy Elasticsearch chart 
+  kubernetes.core.helm:
+    name: "{{ elasticsearch_release_name }}"
+    chart_ref: "{{ elasticsearch_chart_name }}"
+    release_namespace: "{{ elk_namespace }}"
+    state: present
+    wait: true
+    values: "{{ elasticsearch_values }}"
+
+- name: Deploy Logstash chart 
+  kubernetes.core.helm:
+    name: "{{ logstash_release_name }}"
+    chart_ref: "{{ logstash_chart_name }}"
+    release_namespace: "{{ elk_namespace }}"
+    state: present 
+    wait: true 
+    values: "{{ logstash_values }}"
+
+- name: Deploy Kibana chart 
+  kubernetes.core.helm:
+    name: "{{ kibana_release_name }}"
+    chart_ref: "{{ kibana_chart_name }}"
+    release_namespace: "{{ elk_namespace }}"
+    state: present 
+    wait: true 
+    values: "{{ kibana_values }}"
+
+- name: Deploy Filebeat chart 
+  kubernetes.core.helm:
+    name: "{{ filebeat_release_name }}"
+    chart_ref: "{{ filebeat_chart_name }}"
+    release_namespace: "{{ elk_namespace }}"
+    state: present
+    wait: true
+    values: "{{ filebeat_values }}"

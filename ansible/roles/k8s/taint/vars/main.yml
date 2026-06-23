@@ -1,0 +1,4 @@
+node_name: "k8s-worker-1"
+taint_effect: "NoSchedule"
+taint_key: "app"
+taint_value: "frontend"

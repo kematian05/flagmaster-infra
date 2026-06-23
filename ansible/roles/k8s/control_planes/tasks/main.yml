@@ -1,0 +1,42 @@
+---  
+- name: Initialize Cluster using Kubeadm
+  shell: kubeadm init --pod-network-cidr=10.244.0.0/16 --ignore-preflight-errors=NumCPU
+  register: kubeadm_output
+  ignore_errors: yes
+
+- name: Add external cloud provider flag to kubelet
+  lineinfile:
+    path: "{{ kubelet_env_file }}"
+    regexp: '^(KUBELET_KUBEADM_ARGS=(?!.*{{ kubelet_extra_flag }}).*)"$'
+    line: '\1 {{ kubelet_extra_flag }}"'
+    backrefs: yes
+  notify: Restart Kubelet
+
+- name: Create .kube Directory
+  file:
+    path: /root/.kube
+    state: directory
+
+- name: Copy Kube Config
+  copy:
+    src: /etc/kubernetes/admin.conf
+    dest: /root/.kube/config
+    remote_src: yes
+
+- name: Install Calico Pod Network
+  shell: kubectl apply -f https://raw.githubusercontent.com/projectcalico/calico/{{ calico_version }}/manifests/calico.yaml
+
+- name: Install Rancher Local Path Provisioner
+  kubernetes.core.k8s:
+    state: present
+    src: https://raw.githubusercontent.com/rancher/local-path-provisioner/master/deploy/local-path-storage.yaml
+
+- name: Set 'local-path' as default StorageClass
+  kubernetes.core.k8s:
+    state: patched
+    kind: StorageClass
+    name: local-path
+    definition:
+      metadata:
+        annotations:
+          storageclass.kubernetes.io/is-default-class: "true"

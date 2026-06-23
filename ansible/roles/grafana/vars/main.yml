@@ -1,0 +1,11 @@
+grafana_release_name: grafana
+grafana_chart_name: grafana/grafana
+grafana_namespace: monitoring
+grafana_port: 32000
+
+grafana_values:
+  service:
+    type: NodePort
+    nodePort: "{{ grafana_port }}"
+  adminUser: "{{ grafana_admin_user }}"
+  adminPassword: "{{ grafana_admin_password }}"

@@ -1,0 +1,119 @@
+elk_namespace: elk 
+
+elasticsearch_release_name: elasticsearch 
+elasticsearch_chart_name: elastic/elasticsearch
+elasticsearch_values:
+  resources:
+    requests:
+      cpu: "200m"
+      memory: "200Mi"
+    limits:
+      cpu: "1000m"
+      memory: "2Gi"
+  antiAffinity: "soft"
+  replicas: 1
+  minimumMasterNodes: 1
+  volumeClaimTemplate:
+    accessModes: ["ReadWriteOnce"]
+    resources:
+      requests:
+        storage: 20Gi
+  secret: 
+    enabled: true
+    password: "${ elastic_admin_password }"
+
+logstash_release_name: logstash
+logstash_chart_name: elastic/logstash 
+logstash_values:
+  extraEnvs:
+  - name: "ELASTICSEARCH_USERNAME"
+    valueFrom:
+      secretKeyRef:
+        name: elasticsearch-master-credentials
+        key: username
+  - name: "ELASTICSEARCH_PASSWORD"
+    valueFrom:
+      secretKeyRef:
+        name: elasticsearch-master-credentials
+        key: password
+
+  logstashConfig:
+    logstash.yml: |
+      http.host: 0.0.0.0
+      xpack.monitoring.enabled: false
+
+  logstashPipeline:
+    logstash.conf: |
+      input {
+        beats {
+          port => 5044
+        }
+      }
+
+      output {
+        elasticsearch {
+          hosts => ["https://elasticsearch-master:9200"]
+          cacert => "/usr/share/logstash/config/elasticsearch-master-certs/ca.crt"
+          user => '${ELASTICSEARCH_USERNAME}'
+          password => '${ELASTICSEARCH_PASSWORD}'
+        }
+      }
+
+  secretMounts:
+    - name: "elasticsearch-master-certs"
+      secretName: "elasticsearch-master-certs"
+      path: "/usr/share/logstash/config/elasticsearch-master-certs"
+
+  service:
+    type: ClusterIP
+    ports:
+      - name: beats
+        port: 5044
+        protocol: TCP
+        targetPort: 5044
+      - name: http
+        port: 8080
+        protocol: TCP
+        targetPort: 8080
+  resources:
+    requests:
+      cpu: "200m"
+      memory: "200Mi"
+    limits:
+      cpu: "1000m"
+      memory: "1536Mi"
+
+kibana_release_name: kibana 
+kibana_chart_name: elastic/kibana 
+kibana_port: 32560
+kibana_values:
+  service:
+    type: NodePort
+    port: 5601
+    nodePort: "{{ kibana_port }}"
+  resources:
+    requests:
+      cpu: "200m"
+      memory: "200Mi"
+    limits:
+      cpu: "1000m"
+      memory: "2Gi"
+
+filebeat_release_name: filebeat
+filebeat_chart_name: elastic/filebeat
+filebeat_values:
+  filebeatConfig:
+    filebeat.yml: |-
+      filebeat.inputs:
+        - type: container
+          paths:
+            - /var/log/containers/*.log
+          processors:
+            - add_kubernetes_metadata:
+                host: ${NODE_NAME}
+                matchers:
+                  - logs_path:
+                      logs_path: "/var/log/containers/"
+
+      output.logstash:
+        hosts: ["logstash-logstash:5044"]
